@@ -1,41 +1,59 @@
+const formatAsUSD = new Intl.NumberFormat("en-US",
+    { style: "currency", currency: "USD",
+        minimumFractionDigits: 2 }).format;
+
+function amountForTragedy (audience) {
+    let amount = 40000;
+    if (audience > 30) {
+        amount += 1000 * (audience - 30);
+    }
+    return amount;
+}
+
+function amountForComedy (audience) {
+    let amount = 30000;
+    if (audience > 20) {
+        amount += 10000 + 500 * (audience - 20);
+    }
+    amount += 300 * audience;
+    return amount;
+}
+
+function amountFor (play, performance) {
+    switch (play.type) {
+        case "tragedy":
+            return amountForTragedy(performance.audience);
+        case "comedy":
+            return amountForComedy(performance.audience);
+        default:
+            throw new Error(`unknown type: ${play.type}`);
+    }
+}
+
+function volumeCreditsFor (play, performance) {
+    let credits = Math.max(performance.audience - 30, 0);
+    if ("comedy" === play.type) credits += Math.floor(performance.audience / 5);
+    return credits;
+}
+
+function performanceLine (play, performance, amount) {
+    return ` ${play.name}: ${formatAsUSD(amount / 100)} (${performance.audience} seats)\n`;
+}
 
 function statement (invoice, plays) {
     let totalAmount = 0;
     let volumeCredits = 0;
     let result = `Statement for ${invoice.customer}\n`;
-    const format = new Intl.NumberFormat("en-US",
-        { style: "currency", currency: "USD",
-            minimumFractionDigits: 2 }).format;
 
-    for (let perf of invoice.performances) {
-        const play = plays[perf.playID];
-        let thisAmount = 0;
-        switch (play.type) {
-            case "tragedy":
-                thisAmount = 40000;
-                if (perf.audience > 30) {
-                    thisAmount += 1000 * (perf.audience - 30);
-                }
-                break;
-            case "comedy":
-                thisAmount = 30000;
-                if (perf.audience > 20) {
-                    thisAmount += 10000 + 500 * (perf.audience - 20);
-                }
-                thisAmount += 300 * perf.audience;
-                break;
-            default:
-                throw new Error(`unknown type: ${play.type}`);
-        }
-        // add volume credits
-        volumeCredits += Math.max(perf.audience - 30, 0);
-        // add extra credit for every ten comedy attendees
-        if ("comedy" === play.type) volumeCredits += Math.floor(perf.audience / 5);
-        // print line for this order
-        result += ` ${play.name}: ${format(thisAmount/100)} (${perf.audience} seats)\n`;
-        totalAmount += thisAmount;
+    for (let performance of invoice.performances) {
+        const play = plays[performance.playID];
+        const amount = amountFor(play, performance);
+        volumeCredits += volumeCreditsFor(play, performance);
+        result += performanceLine(play, performance, amount);
+        totalAmount += amount;
     }
-    result += `Amount owed is ${format(totalAmount/100)}\n`;
+
+    result += `Amount owed is ${formatAsUSD(totalAmount / 100)}\n`;
     result += `You earned ${volumeCredits} credits\n`;
     return result;
 }
